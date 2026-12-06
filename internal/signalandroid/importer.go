@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
@@ -209,7 +210,15 @@ func (r *run) resolveSelf(ctx context.Context) error {
 	}
 	self := r.recipients[r.selfRecipientID]
 	if self.E164 == "" {
-		return errors.New("cannot verify --phone: the backup does not record its own account's number")
+		// The owner is known from message evidence but has no number to
+		// check, as in a Backup V2 conversion by signalbackup-tools.
+		if !r.opts.TrustPhone {
+			return errors.New("cannot verify --phone: the backup does not record its own account's number; " +
+				"pass --trust-phone to import it under --phone")
+		}
+		slog.WarnContext(ctx, "signal backup does not record its own number; using --phone", "recipient_id", r.selfRecipientID)
+		self.E164 = r.opts.Phone
+		r.recipients[r.selfRecipientID] = self
 	}
 	if self.E164 != r.opts.Phone {
 		return errors.New("--phone does not match the number of the account that made this Signal backup")
@@ -358,6 +367,8 @@ func (r *run) importThread(ctx context.Context, thread sigThread, archived map[s
 	title := ""
 	if convType == "group_chat" {
 		title = r.groups[chat.GroupID]
+	} else {
+		title = r.displayName(thread.RecipientID) // direct chats are named after the other person
 	}
 	r.summary.ChatsProcessed++
 	conversationID, err := r.imp.store.EnsureConversationWithTypeContext(ctx, r.sourceID, sourceConvID, convType, title)

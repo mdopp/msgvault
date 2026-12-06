@@ -41,6 +41,10 @@ type ImportOptions struct {
 	// identifies the source and the owner's participant.
 	Phone string
 
+	// TrustPhone accepts Phone for a backup whose own account, identified
+	// from its messages, has no recorded number to check Phone against.
+	TrustPhone bool
+
 	// DisplayName is an optional display name for the owner.
 	DisplayName string
 
